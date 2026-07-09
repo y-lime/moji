@@ -17,6 +17,9 @@ Java 21 / Gradle 9 で、コードポイント・文字コード変換・Unicode
 ./gradlew runDocx      # 現行POI 5.3.0 の XWPF で docx に MJ/IVS・サロゲートを書き検証
 ./gradlew runOldPoiDocx # 旧POI 3.16 の XWPF(docx) でサロゲートが '?' に化けるのを再現
 ./gradlew runDocx4j     # docx4j(JAXB系) で docx にサロゲート/IVS を書き完全一致を確認
+./gradlew runDocx4jIvs  # docx4j で IPAmj明朝を指定し IVS/MJ の正・誤を docx 出力
+./gradlew runPdfBox     # PDFBox で IPAmj明朝を埋め込み IVS/補助面の showText 可否を実測
+./gradlew runPdfBoxGlyph # PDFBox で format14 の GID を取り IVS異体字の輪郭を描いて PDF 出力
 ```
 
 > Windows でも UTF-8 で出力するよう JVM 引数を設定済み（`build.gradle` の `applicationDefaultJvmArgs`）。
@@ -71,6 +74,33 @@ Java 21 / Gradle 9 で、コードポイント・文字コード変換・Unicode
 | docx4j 11.5.14（JAXB） | ✅ | ✅（完全一致） |
 
 → 補助面文字を潰すのは旧 POI 特有の実装問題。docx4j は独立ソースセット `src/docx4j/` に隔離。
+
+### PDFBox（PDF生成）は IVS を描けない — 描画系の限界
+
+`./gradlew runPdfBox`。PDF は Word/Excel と違い、**ライブラリ自身がグリフを選んで埋め込む**。
+PDFBox の下層 FontBox は起動時に `Format 14 cmap table is not supported and will be ignored` と
+警告し、**IVS(format 14) を解釈しない**。IPAmj明朝を埋め込んで `showText` した実測:
+
+| 入力 | 結果 |
+|---|---|
+| 葛（基底） | ✅ 描画可（通常 cmap のグリフ） |
+| 葛+VS19（IVS） | ❌ `No glyph for U+E0102`（異体字セレクタに通常グリフが無く例外） |
+| 𠮷（補助面 U+20BB7） | ✅ 描画可（サロゲートペアは PDType0Font が処理） |
+| 😀（絵文字 U+1F600） | ❌ No glyph（IPAmj明朝に絵文字グリフ無し） |
+
+→ **決定的な違い**: POI/docx4j は「テキスト＋フォント名」を保存し描画は Word/Excel に委譲するので
+IVS が効く。PDFBox は自前描画かつ format 14 非対応なので、**標準 API では MJ 異体字を出せない**
+（glyph ID を自分で選ぶ低レベル処理が必要）。補助面の基底字は PDFBox でも問題なし。
+PDFBox は独立ソースセット `src/pdfbox/` に隔離。
+
+#### 「フォント埋め込み」と GID 直接描画による回避（`runPdfBoxGlyph`）
+
+- `PDType0Font.load` は既定で**使用グリフのサブセットを自動で埋め込む**。つまり埋め込みは済んでおり、
+  IVS が出ない原因は埋め込み不足ではなく**グリフ選択**（`showText` が通常 cmap で引く）にある。
+- 回避策: **format 14 テーブルから異体字の glyph ID を自前で取得**し、FontBox の `GlyphData#getPath()`
+  で得たグリフ輪郭を PDF にベクター描画する。実測では 葛(U+845B) の既定 GID=23478 に対し、
+  葛+VS19 の異体字 GID=23477 を取得でき、両字形を PDF に描き分けられた（`build/pdfbox-glyph.pdf`）。
+- 教訓: PDFBox でも MJ 異体字は出せるが、`showText` ではなく **GID を自分で解決して描く**必要がある。
 
 `./gradlew runDocx4jIvs` は run にフォントを明示指定する版。docx4j には `XWPFRun.setFontFamily` の
 ような近道が無いので `w:rPr/w:rFonts`（`ascii`/`hAnsi`/`eastAsia`）を手で組み立てる。生成した

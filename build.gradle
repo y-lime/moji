@@ -102,6 +102,33 @@ tasks.register('runDocx4jIvs', JavaExec) {
     jvmArgs = ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8']
 }
 
+// ---- Apache PDFBox（PDF生成。IVS/補助面の扱いを見る）----
+sourceSets {
+    pdfbox {
+        java.srcDir 'src/pdfbox/java'
+    }
+}
+
+dependencies {
+    pdfboxImplementation 'org.apache.pdfbox:pdfbox:3.0.7'
+}
+
+tasks.register('runPdfBox', JavaExec) {
+    group = 'application'
+    description = 'PDFBox で IPAmj明朝を埋め込み、IVS/補助面文字の showText 可否を実測する'
+    mainClass = 'moji.pdfboxexp.PdfBoxIvs'
+    classpath = sourceSets.pdfbox.output + configurations.pdfboxRuntimeClasspath
+    jvmArgs = ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8']
+}
+
+tasks.register('runPdfBoxGlyph', JavaExec) {
+    group = 'application'
+    description = 'PDFBox で format14 の GID を取り、IVS異体字の輪郭を描画して PDF に出す'
+    mainClass = 'moji.pdfboxexp.PdfBoxGlyph'
+    classpath = sourceSets.pdfbox.output + configurations.pdfboxRuntimeClasspath
+    jvmArgs = ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8']
+}
+
 // 旧 POI(3.16) の XSSF(非ストリーミング xlsx) がサロゲートを保持するか確認する。
 tasks.register('runOldPoiXssf', JavaExec) {
     group = 'application'
