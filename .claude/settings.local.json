@@ -3,7 +3,8 @@
     "allow": [
       "Bash(gradle wrapper *)",
       "Bash(./gradlew run *)",
-      "Bash(./gradlew test *)"
+      "Bash(./gradlew test *)",
+      "Bash(./gradlew runExcel -q --console=plain)"
     ]
   }
 }

@@ -13,6 +13,11 @@ repositories {
 }
 
 dependencies {
+    // Apache POI: xlsx への MJ+文字 / IVS 書き込み実験に使う。
+    implementation 'org.apache.poi:poi-ooxml:5.3.0'
+    // POI が使う log4j2 の実装（無いと起動時に警告が出るため）。
+    runtimeOnly 'org.apache.logging.log4j:log4j-core:2.24.1'
+
     // テストは JUnit 5。初回のみ mavenCentral からの取得が必要（オフラインでも `gradle run` は動く）。
     testImplementation platform('org.junit:junit-bom:5.11.3')
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -27,6 +32,24 @@ application {
         '-Dstdout.encoding=UTF-8',
         '-Dstderr.encoding=UTF-8',
     ]
+}
+
+// MJ+文字 / IVS を xlsx に書き出して読み戻す実験を実行する。
+tasks.register('runExcel', JavaExec) {
+    group = 'application'
+    description = 'MJ+文字 / IVS を xlsx に書き込み、読み戻して検証する'
+    mainClass = 'moji.ExcelIvs'
+    classpath = sourceSets.main.runtimeClasspath
+    jvmArgs = ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8']
+}
+
+// インストール済みフォントが IVS(cmap format 14) を持つか調べる。
+tasks.register('runFontIvs', JavaExec) {
+    group = 'application'
+    description = 'フォントの cmap を解析し IVS 対応（format 14）を判定する'
+    mainClass = 'moji.FontIvs'
+    classpath = sourceSets.main.runtimeClasspath
+    jvmArgs = ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8']
 }
 
 tasks.withType(JavaCompile).configureEach {

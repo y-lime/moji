@@ -7,8 +7,9 @@ Java 21 / Gradle 9 で、コードポイント・文字コード変換・Unicode
 ## 実行
 
 ```bash
-./gradlew run     # 全デモを実行（標準出力に結果を表示）
-./gradlew test    # 挙動を固定した JUnit テスト
+./gradlew run       # 全デモを実行（標準出力に結果を表示）
+./gradlew test      # 挙動を固定した JUnit テスト
+./gradlew runExcel  # Apache POI で MJ+文字/IVS を xlsx に書き出し、読み戻して検証
 ```
 
 > Windows でも UTF-8 で出力するよう JVM 引数を設定済み（`build.gradle` の `applicationDefaultJvmArgs`）。
@@ -23,6 +24,27 @@ Java 21 / Gradle 9 で、コードポイント・文字コード変換・Unicode
 | `WidthAndType` | 全角↔半角（NFKC）、`Character.getType` / `isIdeographic` などの文字種判定。 |
 | `Ivs` | 異体字セレクタ（VS1–VS256）の判定・番号付け、基底＋VS の単位分解、`stripSelectors`。 |
 | `Mj` | MJ文字図形名 と IVS の相互引き（サンプル表）。本物の一覧表 CSV を読む口も記載。 |
+| `ExcelIvs` | Apache POI で xlsx に MJ+文字/IVS を書き→読み戻し検証。複数フォント列で字形差を観察。 |
+
+## Excel（Apache POI）で MJ+文字 / IVS は扱えるか
+
+`./gradlew runExcel` で `build/mj-ivs-sample.xlsx` を生成する。分けて考える:
+
+1. **データ保持**: xlsx は共有文字列を UTF-8 の XML で持つため、サロゲートペアや IVS
+   （基底＋`U+E0100`..）は**コードポイントとして壊れず往復できる**（本実験で往復一致を確認済み）。
+   → 「POI で MJ+/IVS 文字を書けるか？」は **YES**（正しく格納・読み出しできる）。
+2. **字形の表示**: 異体字の“見た目”は、セルフォントに IVD 対応フォントが指定され、かつ閲覧環境に
+   そのフォントが入っているかに依存。POI 側はフォント名の指定まで（描画は Excel/フォント任せ）。
+   シートは「正: IVSあり」「誤: IVS除去（基底のみ）」を隣接させ、字形差を目視できるようにしている。
+3. **IVS が効かない時は □ ではなく基底字だけになる**。異体字セレクタは Unicode の
+   *Default_Ignorable_Code_Point* なので、フォントが未対応なら描画側がセレクタを**黙って捨て**、
+   基底グリフだけを表示する。□（豆腐）が出るのは「基底のグリフ自体がどのフォントにも無い」別現象。
+4. **コレクション依存（重要）**: 同じ基底字でも、フォントが実装する IVD コレクションによって
+   使う異体字セレクタが違う。この環境の実測（`./gradlew runFontIvs`）:
+   - 葛(U+845B): **Yu Mincho(Adobe-Japan1)=VS17** / **IPAmj明朝(汎用電子/Moji_Joho)=VS19,21–25**
+   - つまり **MJ文字＝Moji_Joho の IVS** を使わないと IPAmj明朝でも異体字は出ない。逆に Moji_Joho
+     の IVS を Adobe-Japan1 系フォント(Yu Mincho 等)に渡しても基底字形になる。
+   - 参考: Excel が照合するファミリ名は「IPAmj明朝」ではなく **`IPAmjMincho`**（`runFontIvs` の name より）。
 
 ## IVS / MJ についてのメモ
 
