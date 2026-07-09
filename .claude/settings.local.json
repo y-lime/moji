@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gradle wrapper *)",
+      "Bash(./gradlew run *)",
+      "Bash(./gradlew test *)"
+    ]
+  }
+}
