@@ -7,9 +7,12 @@ Java 21 / Gradle 9 で、コードポイント・文字コード変換・Unicode
 ## 実行
 
 ```bash
-./gradlew run       # 全デモを実行（標準出力に結果を表示）
-./gradlew test      # 挙動を固定した JUnit テスト
-./gradlew runExcel  # Apache POI で MJ+文字/IVS を xlsx に書き出し、読み戻して検証
+./gradlew run        # 全デモを実行（標準出力に結果を表示）
+./gradlew test       # 挙動を固定した JUnit テスト
+./gradlew runExcel   # Apache POI で MJ+文字/IVS を xlsx に書き出し、読み戻して検証
+./gradlew runFontIvs # インストール済みフォントの IVS(cmap format14) 対応を実測
+./gradlew runNewPoi  # 現行POI 5.3.0 の SXSSF でサロゲート保持を確認
+./gradlew runOldPoi  # 旧POI 3.16 の SXSSF でサロゲートが '?' に化けるのを再現
 ```
 
 > Windows でも UTF-8 で出力するよう JVM 引数を設定済み（`build.gradle` の `applicationDefaultJvmArgs`）。
@@ -31,8 +34,21 @@ Java 21 / Gradle 9 で、コードポイント・文字コード変換・Unicode
 `./gradlew runExcel` で `build/mj-ivs-sample.xlsx` を生成する。分けて考える:
 
 1. **データ保持**: xlsx は共有文字列を UTF-8 の XML で持つため、サロゲートペアや IVS
-   （基底＋`U+E0100`..）は**コードポイントとして壊れず往復できる**（本実験で往復一致を確認済み）。
+   （基底＋`U+E0100`..）は**コードポイントとして壊れず往復できる**（本実験で往復一致を確認済み。
+   `sharedStrings.xml` 内で `U+E0102` が UTF-8 4バイト `F3 A0 84 82` として格納されるのを確認）。
    → 「POI で MJ+/IVS 文字を書けるか？」は **YES**（正しく格納・読み出しできる）。
+   - **バージョン注意（実験で再現済み）**: 旧 POI（3.17 未満）の **SXSSF は書き込み時にサロゲート文字を
+     `?` に置換する**不具合があった（Bug #61246、POI 3.17 / 2017-09-15 で修正）。
+     `./gradlew runOldPoi`(3.16) と `./gradlew runNewPoi`(5.3.0) で同じ入力 `A𠮷B😀C` を比較すると:
+
+     | | POI 3.16 (SXSSF) | POI 5.3.0 (SXSSF) |
+     |---|---|---|
+     | 出力 | `A??B??C` | `A𠮷B😀C` |
+     | 保持 | false（各サロゲート片が `?` 化） | true |
+
+     旧版は文字列を `char`(UTF-16 コードユニット)単位で処理し、上位/下位サロゲートを別々に `?` へ
+     置換していた（1文字の 𠮷=char2個 → `??`）。3.16 は独立ソースセット `src/oldpoi/`＋専用クラスパスに
+     隔離して 5.3.0 と衝突させずに実行している。
 2. **字形の表示**: 異体字の“見た目”は、セルフォントに IVD 対応フォントが指定され、かつ閲覧環境に
    そのフォントが入っているかに依存。POI 側はフォント名の指定まで（描画は Excel/フォント任せ）。
    シートは「正: IVSあり」「誤: IVS除去（基底のみ）」を隣接させ、字形差を目視できるようにしている。
