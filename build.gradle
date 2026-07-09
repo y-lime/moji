@@ -74,6 +74,24 @@ tasks.register('runNewPoi', JavaExec) {
     jvmArgs = ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8']
 }
 
+// docx(XWPF) 実験。現行 5.3.0 で IVS/MJ・サロゲートを書き、往復保持を検証する。
+tasks.register('runDocx', JavaExec) {
+    group = 'application'
+    description = '現行POI(5.3.0) の XWPF で docx に MJ/IVS・サロゲートを書き検証する'
+    mainClass = 'moji.DocxIvs'
+    classpath = sourceSets.main.runtimeClasspath
+    jvmArgs = ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8']
+}
+
+// 旧 POI(3.16) の docx(XWPF) がサロゲートを保持するか（SXSSF固有バグか）を確認する。
+tasks.register('runOldPoiDocx', JavaExec) {
+    group = 'application'
+    description = '旧POI(3.16) の XWPF(docx) でサロゲートが化けるか確認する'
+    mainClass = 'moji.oldpoi.OldPoiDocxSurrogate'
+    classpath = sourceSets.oldpoi.output + configurations.oldpoiRuntimeClasspath
+    jvmArgs = ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8']
+}
+
 // インストール済みフォントが IVS(cmap format 14) を持つか調べる。
 tasks.register('runFontIvs', JavaExec) {
     group = 'application'

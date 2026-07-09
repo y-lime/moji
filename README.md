@@ -13,6 +13,8 @@ Java 21 / Gradle 9 で、コードポイント・文字コード変換・Unicode
 ./gradlew runFontIvs # インストール済みフォントの IVS(cmap format14) 対応を実測
 ./gradlew runNewPoi  # 現行POI 5.3.0 の SXSSF でサロゲート保持を確認
 ./gradlew runOldPoi  # 旧POI 3.16 の SXSSF でサロゲートが '?' に化けるのを再現
+./gradlew runDocx      # 現行POI 5.3.0 の XWPF で docx に MJ/IVS・サロゲートを書き検証
+./gradlew runOldPoiDocx # 旧POI 3.16 の XWPF(docx) でサロゲートが '?' に化けるのを再現
 ```
 
 > Windows でも UTF-8 で出力するよう JVM 引数を設定済み（`build.gradle` の `applicationDefaultJvmArgs`）。
@@ -41,14 +43,17 @@ Java 21 / Gradle 9 で、コードポイント・文字コード変換・Unicode
      `?` に置換する**不具合があった（Bug #61246、POI 3.17 / 2017-09-15 で修正）。
      `./gradlew runOldPoi`(3.16) と `./gradlew runNewPoi`(5.3.0) で同じ入力 `A𠮷B😀C` を比較すると:
 
-     | | POI 3.16 (SXSSF) | POI 5.3.0 (SXSSF) |
+     入力 `A𠮷B😀C`（U+20BB7, U+1F600 を含む）を書いた結果:
+
+     | 形式/API | POI 3.16 | POI 5.3.0 |
      |---|---|---|
-     | 出力 | `A??B??C` | `A𠮷B😀C` |
-     | 保持 | false（各サロゲート片が `?` 化） | true |
+     | xlsx / SXSSF | `A??B??C`（保持false） | `A𠮷B😀C`（保持true） |
+     | docx / XWPF  | `A??B??C`（保持false） | `A𠮷B😀C`（保持true） |
 
      旧版は文字列を `char`(UTF-16 コードユニット)単位で処理し、上位/下位サロゲートを別々に `?` へ
-     置換していた（1文字の 𠮷=char2個 → `??`）。3.16 は独立ソースセット `src/oldpoi/`＋専用クラスパスに
-     隔離して 5.3.0 と衝突させずに実行している。
+     置換していた（1文字の 𠮷=char2個 → `??`）。**当初「SXSSF 固有」と見立てたが、実験の結果
+     3.16 は docx(XWPF) でも同様に化けることが判明**（Bug タイトルは SXSSF だが影響は広い）。
+     3.16 は独立ソースセット `src/oldpoi/`＋専用クラスパスに隔離して 5.3.0 と衝突させずに実行している。
 2. **字形の表示**: 異体字の“見た目”は、セルフォントに IVD 対応フォントが指定され、かつ閲覧環境に
    そのフォントが入っているかに依存。POI 側はフォント名の指定まで（描画は Excel/フォント任せ）。
    シートは「正: IVSあり」「誤: IVS除去（基底のみ）」を隣接させ、字形差を目視できるようにしている。
