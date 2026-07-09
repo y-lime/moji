@@ -74,6 +74,34 @@ tasks.register('runNewPoi', JavaExec) {
     jvmArgs = ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8']
 }
 
+// ---- docx4j（POI とは別系統, JAXB ベース）での検証 ----
+sourceSets {
+    docx4j {
+        java.srcDir 'src/docx4j/java'
+    }
+}
+
+dependencies {
+    docx4jImplementation 'org.docx4j:docx4j-JAXB-ReferenceImpl:11.5.14'
+    docx4jImplementation 'org.slf4j:slf4j-nop:2.0.16' // ログ抑制
+}
+
+tasks.register('runDocx4j', JavaExec) {
+    group = 'application'
+    description = 'docx4j で docx にサロゲート/IVS を書き、往復保持を検証する'
+    mainClass = 'moji.docx4jexp.Docx4jSurrogate'
+    classpath = sourceSets.docx4j.output + configurations.docx4jRuntimeClasspath
+    jvmArgs = ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8']
+}
+
+tasks.register('runDocx4jIvs', JavaExec) {
+    group = 'application'
+    description = 'docx4j で IPAmj明朝 を指定し IVS/MJ の正・誤を docx に書き出す'
+    mainClass = 'moji.docx4jexp.Docx4jIvs'
+    classpath = sourceSets.docx4j.output + configurations.docx4jRuntimeClasspath
+    jvmArgs = ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8']
+}
+
 // 旧 POI(3.16) の XSSF(非ストリーミング xlsx) がサロゲートを保持するか確認する。
 tasks.register('runOldPoiXssf', JavaExec) {
     group = 'application'

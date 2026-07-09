@@ -16,6 +16,7 @@ Java 21 / Gradle 9 で、コードポイント・文字コード変換・Unicode
 ./gradlew runOldPoiXssf # 旧POI 3.16 の XSSF(非ストリーミング) でも化けるのを確認
 ./gradlew runDocx      # 現行POI 5.3.0 の XWPF で docx に MJ/IVS・サロゲートを書き検証
 ./gradlew runOldPoiDocx # 旧POI 3.16 の XWPF(docx) でサロゲートが '?' に化けるのを再現
+./gradlew runDocx4j     # docx4j(JAXB系) で docx にサロゲート/IVS を書き完全一致を確認
 ```
 
 > Windows でも UTF-8 で出力するよう JVM 引数を設定済み（`build.gradle` の `applicationDefaultJvmArgs`）。
@@ -57,6 +58,25 @@ Java 21 / Gradle 9 で、コードポイント・文字コード変換・Unicode
      3.16 は **XSSF/SXSSF/XWPF いずれでも**化ける＝ Bug タイトルは SXSSF だが実害は 3.16 全体に及ぶ。
      5.3.0 は全経路で保持（xlsx は `sharedStrings.xml` の `F3 A0 84 82` でバイト確認、docx は往復一致）。
      3.16 は独立ソースセット `src/oldpoi/`＋専用クラスパスに隔離して 5.3.0 と衝突させずに実行している。
+
+### docx4j（POI とは別系統）での比較
+
+`./gradlew runDocx4j`。docx4j 11.5.14 は JAXB で OOXML をマーシャリングする別実装。
+サロゲート（𠮷/😀）＋ IVS（葛+U+E0102）混在の入力を書いて読み戻すと **完全一致（`?`化けなし）**。
+
+| ライブラリ / API | サロゲート | IVS |
+|---|---|---|
+| POI 3.16（XSSF/SXSSF/XWPF） | ❌ `?` 化け | ❌ |
+| POI 5.3.0（XSSF/SXSSF/XWPF） | ✅ | ✅ |
+| docx4j 11.5.14（JAXB） | ✅ | ✅（完全一致） |
+
+→ 補助面文字を潰すのは旧 POI 特有の実装問題。docx4j は独立ソースセット `src/docx4j/` に隔離。
+
+`./gradlew runDocx4jIvs` は run にフォントを明示指定する版。docx4j には `XWPFRun.setFontFamily` の
+ような近道が無いので `w:rPr/w:rFonts`（`ascii`/`hAnsi`/`eastAsia`）を手で組み立てる。生成した
+`build/docx4j-ivs.docx` の `document.xml` には `w:rFonts w:eastAsia="IPAmjMincho"` が正/誤の各 run に
+埋め込まれ（8箇所）、IVS も UTF-8 4バイトのまま保持される。Word で開くと POI 版と同様に
+「正: IVSあり（異体字）」と「誤: IVS除去（基底）」の字形差が IPAmj明朝 で見える。
 2. **字形の表示**: 異体字の“見た目”は、セルフォントに IVD 対応フォントが指定され、かつ閲覧環境に
    そのフォントが入っているかに依存。POI 側はフォント名の指定まで（描画は Excel/フォント任せ）。
    シートは「正: IVSあり」「誤: IVS除去（基底のみ）」を隣接させ、字形差を目視できるようにしている。
